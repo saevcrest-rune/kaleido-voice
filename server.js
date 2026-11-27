@@ -17,7 +17,7 @@ async function claude(system, messages, max = 4000) {
     body: JSON.stringify({ model: MODEL, max_tokens: max, system, messages })
   });
   const d = await r.json();
-  if (!r.ok) throw new Error(d.error?.message || 'AI service error');
+  if (!r.ok) { const e = new Error(d.error?.message || 'AI service error'); e.status = r.status; throw e; }
   return d.content.map(c => c.text || '').join('');
 }
 const parseJSON = t => JSON.parse(t.replace(/```json|```/g, '').trim());
@@ -39,7 +39,8 @@ app.post('/api/process', upload.single('file'), async (req, res) => {
     const out = await claude(EXTRACT, [{ role: 'user', content: [block, { type: 'text', text: 'Extract and structure this material.' }] }], 8000);
     res.json(parseJSON(out));
   } catch (e) {
-    const corrupt = /pdf|image|process|invalid/i.test(e.message);
+    if (e.status === 401) return res.status(401).json({ error: 'bad_key' });
+    const corrupt = e.status === 400;
     res.status(corrupt ? 422 : 500).json({ error: corrupt ? 'unreadable' : 'failed', message: e.message });
   }
 });
@@ -57,7 +58,7 @@ MATERIAL: ${JSON.stringify(doc || 'none uploaded').slice(0, 60000)}`;
     const msgs = [...history.slice(-12), { role: 'user', content: message }];
     const out = await claude(system, msgs, 2000);
     try { res.json(parseJSON(out)); } catch { res.json({ reply: out, lang: 'en-IN' }); }
-  } catch (e) { res.status(500).json({ error: 'failed', message: e.message }); }
+  } catch (e) { res.status(e.status === 401 ? 401 : 500).json({ error: e.status === 401 ? 'bad_key' : 'failed', message: e.message }); }
 });
 
 app.listen(3000, () => console.log('Kaleido Voice on http://localhost:3000'));
