@@ -1,0 +1,8 @@
+services:
+  kaleido:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - MODEL=${MODEL:-claude-sonnet-4-6}
